@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { MessageSquare } from 'lucide-react';
 import { useAuth } from '@hooks/useAuth';
 import { useMessages } from '@hooks/useMessages';
 import ChatHeader from './ChatHeader';
@@ -35,7 +36,7 @@ export default function ChatWindow({ conversation, onBack, showBack }) {
   const isTyping = typingUsers.length > 0;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-background">
       <ChatHeader
         participant={participant}
         onBack={onBack}
@@ -53,10 +54,35 @@ export default function ChatWindow({ conversation, onBack, showBack }) {
         {isLoading ? (
           <MessageSkeleton />
         ) : messages.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <p className="text-sm text-text-muted">
-              No messages yet. Say hello to {participant?.name?.split(' ')[0] ?? 'your match'}.
+          <div className="flex flex-col items-center justify-center h-full px-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3">
+              <MessageSquare className="w-6 h-6" />
+            </div>
+            <h4 className="text-sm font-semibold text-text mb-1">
+              Start a Conversation with {participant?.name?.split(' ')[0] ?? 'your match'}
+            </h4>
+            <p className="text-xs text-text-muted max-w-xs mb-5">
+              Ask about room availability, schedule a campus visit, or discuss house rules.
             </p>
+
+            <div className="flex flex-wrap gap-2 justify-center max-w-md">
+              {[
+                'Hi! Is this room still available?',
+                'When can I schedule a flat visit?',
+                'Are maintenance and Wi-Fi included in rent?',
+                'What are the quiet study hours on weeknights?',
+              ].map((starter) => (
+                <button
+                  key={starter}
+                  type="button"
+                  onClick={() => sendMessage(starter)}
+                  disabled={isSending}
+                  className="text-xs px-3 py-1.5 rounded-full border border-border bg-card hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-all text-text-muted cursor-pointer"
+                >
+                  {starter}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-1 pb-2">
