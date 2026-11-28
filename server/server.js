@@ -85,14 +85,16 @@ registerChatSocket(io);
 const PORT = process.env.PORT || 5000;
 
 const Listing = require("./models/Listing");
+const User = require("./models/User");
 const seed = require("./scripts/seed");
 
 connectDB()
   .then(async () => {
     try {
       const count = await Listing.countDocuments();
-      if (count === 0) {
-        console.log("No listings found. Auto-seeding initial demo data...");
+      const seekerCount = await User.countDocuments({ role: "SEARCHING_ROOM" });
+      if (count === 0 || seekerCount === 0) {
+        console.log(`Auto-seeding demo data (listings: ${count}, seekers: ${seekerCount})...`);
         await seed({ manageConnection: false });
       }
     } catch (e) {

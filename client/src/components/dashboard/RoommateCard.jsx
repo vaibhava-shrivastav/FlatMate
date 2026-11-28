@@ -5,11 +5,17 @@ import Button from '@components/common/Button';
 export default function RoommateCard({ candidate, onExplainMatch }) {
   const navigate = useNavigate();
 
-  const user = candidate.user || candidate;
-  const compatibilityScore = candidate.compatibilityScore ?? candidate.compatibility ?? user.compatibilityScore ?? 88;
-  const matchDetails = candidate.matchDetails || candidate;
+  // Safely extract candidate user and match attributes across various backend formats
+  const user = candidate.candidate || candidate.user || candidate;
+  const compatibilityScore =
+    candidate.match?.compatibilityScore ??
+    candidate.compatibilityScore ??
+    candidate.compatibility ??
+    user.compatibilityScore ??
+    88;
+  const matchDetails = candidate.match || candidate.matchDetails || candidate;
 
-  const name = user.name || user.fullName || 'Roommate Seeker';
+  const name = user.name || user.fullName || 'Roommate Candidate';
   const roleLabel = user.role === 'SEARCHING_ROOM' ? 'Looking for Flat' : 'Has Open Flat';
   const budget = user.budget ? `₹${user.budget.toLocaleString('en-IN')}/mo` : '₹8,500/mo';
   const area = user.location?.area || user.location?.city || 'Greater Noida';
