@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, Users, Home } from 'lucide-react';
 import { useListings } from '@hooks/useListings';
 import { useAuth } from '@hooks/useAuth';
@@ -20,6 +20,7 @@ import ErrorBanner from '@components/common/ErrorBanner';
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('rooms'); // 'rooms' | 'roommates'
   const [view, setView] = useState('grid');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -186,17 +187,22 @@ export default function Dashboard() {
               <Users className="w-10 h-10 text-text-muted" />
               <h3 className="font-semibold text-text text-base">No roommate candidates found</h3>
               <p className="text-xs text-text-muted max-w-sm">
-                Complete your onboarding questionnaire or adjust your preferences to discover lifestyle-compatible roommates in Greater Noida.
+                Complete your onboarding questionnaire to set your lifestyle habits or adjust your preferences to discover compatible roommates.
               </p>
-              <Button size="sm" onClick={fetchRoommates}>
-                Refresh Matches
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                <Button size="sm" onClick={() => navigate('/onboarding')} variant="outline">
+                  Take Lifestyle Quiz
+                </Button>
+                <Button size="sm" onClick={fetchRoommates}>
+                  Refresh Matches
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {roommates.map((candidate, idx) => (
                 <RoommateCard
-                  key={candidate.user?._id || candidate._id || idx}
+                  key={candidate.candidate?._id || candidate.user?._id || candidate._id || idx}
                   candidate={candidate}
                   onExplainMatch={setSelectedMatch}
                 />

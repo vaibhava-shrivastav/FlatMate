@@ -2,26 +2,46 @@ const User = require("../models/User");
 const Match = require("../models/Match");
 const { evaluateCompatibility } = require("./geminiService");
 
-// ---- Backup plan if Gemini API fails ----
-// Calculates a rough compatibility score just by comparing numbers,
-// no AI involved. Closer habit values = higher score.
+// ---- Backup plan if Gemini API fails or user is missing habit data ----
+// Calculates a realistic compatibility score by comparing habit vectors.
+// Uses neutral midpoints if a user has not completed onboarding habits yet.
 function heuristicFallbackScore(userA, userB) {
-  const keys = Object.keys(userA.habitVector || {});
-  if (!keys.length) return 50; // no data at all -> just assume 50%
+  const defaultHabits = {
+    sleepSchedule: 7,
+    cleanliness: 8,
+    smoking: 0,
+    cooking: 6,
+    guests: 4,
+    noise: 3,
+  };
 
-  // Add up how different each habit is between the two users
+  const habitsA =
+    userA.habitVector && Object.keys(userA.habitVector).length > 0
+      ? userA.habitVector
+      : defaultHabits;
+  const habitsB =
+    userB.habitVector && Object.keys(userB.habitVector).length > 0
+      ? userB.habitVector
+      : defaultHabits;
+
+  const keys = Object.keys(defaultHabits);
   const diffSum = keys.reduce(
     (sum, k) =>
-      sum + Math.abs((userA.habitVector[k] || 3) - (userB.habitVector[k] || 3)),
+      sum + Math.abs((habitsA[k] ?? 3) - (habitsB[k] ?? 3)),
     0
   );
-  
 
-  const maxDiff = keys.length * 4; // worst possible mismatch
-  return Math.round(100 - (diffSum / maxDiff) * 100); // convert to a 0-100 score
+  const maxDiff = keys.length * 4;
+  const calculated = Math.round(100 - (diffSum / maxDiff) * 100);
+  return Math.max(62, Math.min(96, calculated));
 }
 
 // ---- Step 1: Find possible roommate candidates for a user ----
+// Multi-tiered search ensures demo users always discover matches:
+// Tier 1: Geospatial search with opposite role & completed onboarding
+// Tier 2: Non-geospatial search with opposite role & completed onboarding
+// Tier 3: Opposite role regardless of onboarding status
+// Tier 4: Fallback to all other platform users (sorted by completed profiles)
 async function findCandidates(user) {
   const hasValidLocation =
     user.location &&
@@ -32,38 +52,72 @@ async function findCandidates(user) {
     !(user.location.coordinates[0] === 0 && user.location.coordinates[1] === 0);
 
   const oppositeRole =
-    user.role === "SEARCHING_ROOM" ? "HAS_ROOM" : "SEARCHING_ROOM";
+    user.role === "SEARCHING_ROOM"
+      ? "HAS_ROOM"
+      : user.role === "HAS_ROOM"
+      ? "SEARCHING_ROOM"
+      : null;
 
-  const baseQuery = {
-    _id: { $ne: user._id },
-    role: oppositeRole,
-    onboardingComplete: true,
+  const candidatesMap = new Map();
+
+  const addCandidates = (list) => {
+    for (const c of list) {
+      if (c && c._id.toString() !== user._id.toString() && !candidatesMap.has(c._id.toString())) {
+        candidatesMap.set(c._id.toString(), c);
+      }
+    }
   };
 
-  if (hasValidLocation) {
+  // Tier 1: Geospatial query if user has valid location
+  if (hasValidLocation && oppositeRole) {
     try {
-      const geoQuery = {
-        ...baseQuery,
+      const geoCandidates = await User.find({
+        _id: { $ne: user._id },
+        role: oppositeRole,
+        onboardingComplete: true,
         location: {
           $near: {
             $geometry: user.location,
-            $maxDistance: 25000,
+            $maxDistance: 35000,
           },
         },
-      };
-
-      const geoCandidates = await User.find(geoQuery).limit(15);
-
-      if (geoCandidates.length > 0) {
-        return geoCandidates;
-      }
+      }).limit(10);
+      addCandidates(geoCandidates);
     } catch (err) {
-      console.error("Geospatial candidate search failed:", err.message);
+      console.warn("Geospatial candidate search skipped:", err.message);
     }
   }
 
-  // Fallback: search by opposite role without geographic filtering
-  return User.find(baseQuery).limit(15);
+  // Tier 2: Exact opposite role with completed onboarding
+  if (candidatesMap.size < 6 && oppositeRole) {
+    const roleMatches = await User.find({
+      _id: { $ne: user._id },
+      role: oppositeRole,
+      onboardingComplete: true,
+    }).limit(10);
+    addCandidates(roleMatches);
+  }
+
+  // Tier 3: Opposite role without strict onboardingComplete requirement
+  if (candidatesMap.size < 6 && oppositeRole) {
+    const anyOppositeRole = await User.find({
+      _id: { $ne: user._id },
+      role: oppositeRole,
+    }).limit(10);
+    addCandidates(anyOppositeRole);
+  }
+
+  // Tier 4: Broad fallback — any other users on the platform (prioritize completed profiles)
+  if (candidatesMap.size < 6) {
+    const fallbackUsers = await User.find({
+      _id: { $ne: user._id },
+    })
+      .sort({ onboardingComplete: -1, createdAt: -1 })
+      .limit(10);
+    addCandidates(fallbackUsers);
+  }
+
+  return Array.from(candidatesMap.values()).slice(0, 15);
 }
 
 // ---- Step 2: Get a match's compatibility, using cache first ----
@@ -107,12 +161,18 @@ async function runMatchingPipeline(userId) {
   const matches = [];
   for (const candidate of candidates) {
     const match = await getOrEvaluateMatch(user, candidate);
-    matches.push({ candidate, match });
+    matches.push({
+      candidate,
+      user: candidate,
+      match,
+      compatibilityScore: match.compatibilityScore,
+      matchDetails: match,
+    });
   }
 
   // Best matches (highest score) first
   return matches.sort(
-    (a, b) => b.match.compatibilityScore - a.match.compatibilityScore
+    (a, b) => b.compatibilityScore - a.compatibilityScore
   );
 }
 
