@@ -81,12 +81,12 @@ export default function Chat() {
   }, [navigate]);
 
   return (
-    <div className="flex h-full border border-border rounded-[var(--radius)] overflow-hidden bg-background">
+    <div className="flex h-full border border-border rounded-xl overflow-hidden bg-background shadow-sm">
       {/* Conversation list — hidden on mobile when a chat is open */}
       <div
         className={cn(
-          'w-full sm:w-72 lg:w-80 border-r border-border shrink-0',
-          'flex flex-col',
+          'w-full sm:w-80 lg:w-96 border-r border-border shrink-0',
+          'flex flex-col bg-card/20',
           activeId || activeRecipient ? 'hidden sm:flex' : 'flex'
         )}
       >

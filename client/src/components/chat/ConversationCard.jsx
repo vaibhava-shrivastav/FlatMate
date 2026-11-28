@@ -3,8 +3,9 @@ import { formatRelativeTime, truncate } from '@utils/formatters';
 
 export default function ConversationCard({ conversation, isActive, onClick }) {
   const { participant, lastMessage, unreadCount, updatedAt } = conversation;
-  const { name, avatar, isOnline, compatibility } = participant;
-  const initials = name?.[0]?.toUpperCase() ?? '?';
+  const { name, avatar, isOnline, compatibility } = participant || {};
+  const displayName = name || participant?.fullName || 'Roommate';
+  const initials = displayName?.[0]?.toUpperCase() ?? '?';
   const hasUnread = unreadCount > 0;
 
   return (
@@ -13,21 +14,21 @@ export default function ConversationCard({ conversation, isActive, onClick }) {
       onClick={onClick}
       aria-current={isActive ? 'true' : undefined}
       className={cn(
-        'w-full flex items-center gap-3 px-3 py-3 text-left',
-        'transition-colors duration-150 cursor-pointer',
+        'w-full flex items-center gap-3 px-3.5 py-3 text-left',
+        'transition-colors duration-150 cursor-pointer border-b border-border/50',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset',
         isActive
-          ? 'bg-card border-r-2 border-r-primary'
-          : 'hover:bg-card/60 border-r-2 border-r-transparent'
+          ? 'bg-primary/10 border-r-2 border-r-primary'
+          : 'hover:bg-card/70 border-r-2 border-r-transparent'
       )}
     >
       {/* Avatar */}
       <div className="relative shrink-0">
-        <div className="w-10 h-10 rounded-full bg-border flex items-center justify-center overflow-hidden">
+        <div className="w-10 h-10 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center overflow-hidden border border-border">
           {avatar ? (
-            <img src={avatar} alt={name} className="w-full h-full object-cover" loading="lazy" />
+            <img src={avatar} alt={displayName} className="w-full h-full object-cover" loading="lazy" />
           ) : (
-            <span className="text-sm font-semibold text-text-muted">{initials}</span>
+            <span className="text-sm font-semibold">{initials}</span>
           )}
         </div>
         {isOnline && (
@@ -39,7 +40,7 @@ export default function ConversationCard({ conversation, isActive, onClick }) {
       <div className="flex flex-col gap-0.5 flex-1 min-w-0">
         <div className="flex items-center justify-between gap-1">
           <span className={cn('text-sm truncate', hasUnread ? 'font-semibold text-text' : 'font-medium text-text')}>
-            {name}
+            {displayName}
           </span>
           <span className="text-[11px] text-text-muted shrink-0">
             {updatedAt ? formatRelativeTime(updatedAt) : ''}
@@ -47,7 +48,7 @@ export default function ConversationCard({ conversation, isActive, onClick }) {
         </div>
 
         <div className="flex items-center justify-between gap-1">
-          <span className={cn('text-xs truncate', hasUnread ? 'text-text' : 'text-text-muted')}>
+          <span className={cn('text-xs truncate', hasUnread ? 'text-text font-medium' : 'text-text-muted')}>
             {lastMessage?.text ? truncate(lastMessage.text, 40) : 'No messages yet'}
           </span>
 
